@@ -27,6 +27,8 @@ services:
       - postgis
     volumes:
       - ../osmose_config_password.py:/opt/osmose-backend/osmose_config_password.py:ro
+      - ../osmose_config.py:/opt/osmose-backend/osmose_config.py:ro
+      - ../plugins_ac3:/opt/osmose-backend/plugins_ac3:ro
       - ./work:/data/work/osmose
     environment:
       - DB_HOST=postgis
@@ -37,12 +39,12 @@ services:
 
 volumes:
   backend_pgdata:
-    ## To keep the data on local directory
-    # driver: local
-    # driver_opts:
-    #   type: none
-    #   o: bind
-    #   device: ./pgdata
+    ## To keep the data on local directory (en /home, AC3 12-dic-2026)
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /home/leonardo/osmose/pgdata
 
     ## To keep the data on a tmpfs (memory only, lost on stop)
     # driver: local

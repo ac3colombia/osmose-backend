@@ -1,0 +1,74 @@
+/* Reglas de AC3 para mapeo indoor y ruteo dentro de edificios, versión Osmose.
+   v1, 26-dic-2026. Origen: revisión del edificio 311 de la UNAL (Simple Indoor Tagging + Valhalla).
+   Solo reglas de un objeto. Las que miran varios objetos (pisos pegados, ascensor sin conexión)
+   van en el validador aparte (validar_ruteo_indoor.py) y luego en un analizador SQL.
+   Ítem 9032 (AC3). */
+
+meta {
+    title: "AC3 indoor y ruteo";
+    version: "1.0_2026-12-26";
+    description: "Reglas de AC3 para mapeo indoor (Simple Indoor Tagging) pensando en el ruteo";
+    author: "AC3";
+}
+
+/* 1. Pasillo de ruteo que cambia de nivel: casi siempre es una escalera. */
+way[highway=corridor][level=~/;|[0-9]-/] {
+    throwWarning: "highway=corridor que cambia de nivel: si es una escalera, debe ser highway=steps";
+    -osmoseItemClassLevel: "9032/90321/2";
+    -osmoseDetail: tr("Esta línea de pasillo tiene un level con varios pisos (rango o lista), es decir, une pisos. Si es una escalera y se deja como highway=corridor, las rutas en silla de ruedas la usan como si fuera plana.");
+    -osmoseFix: tr("Si es una escalera, cambiar a highway=steps y dejar el mismo level en rango (por ejemplo 0-0.5). Si es una rampa, usar highway=corridor con incline=*. Si es el ascensor, usar un nodo highway=elevator.");
+    -osmoseResource: "https://wiki.openstreetmap.org/wiki/Simple_Indoor_Tagging";
+    -osmoseTags: list("indoor", "highway", "fix:chair");
+    assertMatch: "way highway=corridor level=0-0.5";
+    assertMatch: "way highway=corridor level=0;1";
+    assertNoMatch: "way highway=corridor level=1";
+    assertNoMatch: "way highway=corridor level=-1";
+}
+
+/* 2. repeat_on en una línea de ruteo. */
+way[highway=~/^(corridor|footway|steps|path|elevator)$/][repeat_on] {
+    throwWarning: "repeat_on en una línea de ruteo: los ruteadores no lo leen";
+    -osmoseItemClassLevel: "9032/90322/2";
+    -osmoseDetail: tr("repeat_on sirve para muros, puertas, ventanas y cuartos que se repiten igual en varios pisos, y lo leen los visores indoor. Pero Valhalla y los demás ruteadores no lo leen: para ellos esta línea solo existe en su level.");
+    -osmoseFix: tr("Dibujar una línea de ruteo por cada piso, cada una con su level, y quitar repeat_on de la línea.");
+    -osmoseResource: "https://wiki.openstreetmap.org/wiki/Key:repeat_on";
+    -osmoseTags: list("indoor", "highway");
+    assertMatch: "way highway=corridor level=1 repeat_on=2";
+    assertNoMatch: "way indoor=room level=1 repeat_on=2";
+}
+
+/* 3. Pasillo de ruteo sin level. */
+way[highway=corridor][!level] {
+    throwWarning: "highway=corridor sin level";
+    -osmoseItemClassLevel: "9032/90323/3";
+    -osmoseDetail: tr("Sin level, el ruteador y los visores indoor no saben en qué piso está el pasillo.");
+    -osmoseFix: tr("Agregar level=* (0 para el primer piso, según Simple Indoor Tagging; level:ref para el nombre que usa el edificio).");
+    -osmoseResource: "https://wiki.openstreetmap.org/wiki/Simple_Indoor_Tagging";
+    -osmoseTags: list("indoor", "highway");
+    assertMatch: "way highway=corridor";
+    assertNoMatch: "way highway=corridor level=0";
+}
+
+/* 4. indoor=room/corridor/area en una línea abierta. */
+way[indoor=~/^(room|corridor|area)$/]!:closed {
+    throwWarning: "indoor=room, corridor o area en una línea abierta: debe ser un área cerrada";
+    -osmoseItemClassLevel: "9032/90324/2";
+    -osmoseDetail: tr("indoor=room, corridor y area describen espacios, así que van en áreas cerradas. Una línea abierta con estas etiquetas no la dibuja ningún visor indoor y no sirve para rutear.");
+    -osmoseFix: tr("Si es el camino por donde se camina, cambiar a highway=corridor con level. Si es el espacio, cerrar el área. Si es una línea vieja que sobra, borrarla.");
+    -osmoseResource: "https://wiki.openstreetmap.org/wiki/Simple_Indoor_Tagging";
+    -osmoseTags: list("indoor", "geom");
+}
+
+/* 5. Escalera indoor con un solo nivel. */
+way[highway=steps][indoor=yes][level][level!~/;|[0-9]-/],
+way[highway=steps][level=~/\./][level!~/;|[0-9]-/] {
+    throwWarning: "highway=steps con un solo level: una escalera une dos niveles";
+    -osmoseItemClassLevel: "9032/90325/3";
+    -osmoseDetail: tr("Un tramo de escalera va de un nivel a otro, así que su level debe ser un rango o una lista (por ejemplo 0-0.5 o 0;1). Con un solo nivel, el ruteador no sabe a qué piso lleva. Si es el paso plano de un descanso, no es escalera.");
+    -osmoseFix: tr("Poner el rango de niveles que une (level=0-0.5, 0.5-1…). Si es el descanso, cambiar a highway=corridor con el level del descanso.");
+    -osmoseResource: "https://wiki.openstreetmap.org/wiki/Simple_Indoor_Tagging";
+    -osmoseTags: list("indoor", "highway", "fix:chair");
+    assertMatch: "way highway=steps level=0.5";
+    assertNoMatch: "way highway=steps level=0-0.5";
+    assertNoMatch: "way highway=steps level=0";
+}

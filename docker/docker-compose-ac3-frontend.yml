@@ -1,0 +1,27 @@
+# AC3, 18-dic-2026: interfaz web de Osmose (osmose-frontend) junto al backend. Puertos solo en 127.0.0.1;
+# se publica por el túnel de Cloudflare: /api/* -> 127.0.0.1:20009 y lo demás -> 127.0.0.1:18080.
+# /control/* (subida de resultados, desbloqueada) NO se publica.
+include:
+  - osmose-frontend/docker-compose.yml
+  - osmose-frontend/docker-compose-unlock.yml
+
+services:
+  backend:
+    volumes:
+      - ../osmose_config_password-example.py:/opt/osmose-backend/osmose_config_password.py:ro
+    environment:
+      - URL_FRONTEND_UPDATE=http://api:20009/
+
+  api:
+    # AC3 27-dic-2026: sin el entrypoint, que genera los marcadores, falla y deja uvicorn en tools/ (no importa osmose)
+    entrypoint: []
+    environment:
+      - URL_FRONTEND=https://osmose.ac3.org.co
+    ports: !override
+      - 127.0.0.1:20009:20009
+
+  web:
+    environment:
+      - API_URL=${API_URL:-http://localhost:20009}
+    ports: !override
+      - 127.0.0.1:18080:8080

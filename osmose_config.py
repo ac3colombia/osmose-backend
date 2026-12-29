@@ -2235,3 +2235,15 @@ if __name__ == "__main__":
   for (k,v) in config.items():
     j.append(dict(v.__dict__, **{"country": k}))
   print(json.dumps(j, indent=4))
+
+###########################################################################
+# AC3 (12-dic-2026): zonas propias. El extracto lo pone el script ac3_zona.sh en work/extracts/ y se corre con --skip-download.
+default_simple("ac3_paloquemao", None, {"country": "CO", "language": "es", "proj": 32618}, download_url="file:///ac3_paloquemao.osm.pbf").download["diff_path"] = "/data/work/osmose/diffs/ac3_paloquemao"
+
+# AC3 26-dic-2026: zona UNAL (prototipo indoor) y análisis indoor (osmosis_indoor, antes solo FR/CH/DE) para Colombia y las zonas AC3.
+default_simple("ac3_unal", None, {"country": "CO", "language": "es", "proj": 32618}, download_url="file:///ac3_unal.osm.pbf").download["diff_path"] = "/data/work/osmose/diffs/ac3_unal"
+for _z in ("colombia", "ac3_paloquemao", "ac3_unal"):
+    config[_z].analyser["osmosis_indoor"] = "xxx"
+
+# AC3 18-dic-2026: las zonas ac3_* se definen después del set_password de arriba; se vuelve a llamar para que también tengan clave de subida.
+osmose_config_password.set_password(config)
